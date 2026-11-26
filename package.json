@@ -1,0 +1,21 @@
+{
+  "name": "jisr-platform",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "workspaces": ["frontend", "backend"],
+  "scripts": {
+    "dev": "node scripts/dev.mjs",
+    "dev:frontend": "npm run dev --workspace frontend",
+    "dev:backend": "npm run dev --workspace backend",
+    "build": "npm run build --workspace frontend",
+    "start": "node scripts/start.mjs",
+    "test": "npm run test --workspace backend",
+    "test:integration": "node scripts/test-integration.mjs",
+    "test:ui": "node scripts/test-integration.mjs --ui",
+    "db:migrate": "npm run db:migrate --workspace backend",
+    "db:check": "npm run db:check --workspace backend"
+  },
+  "devDependencies": {"playwright": "^1.56.1"},
+  "engines": {"node": ">=22.13"}
+}
