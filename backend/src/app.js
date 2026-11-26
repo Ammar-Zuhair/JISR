@@ -4,6 +4,7 @@ import {randomBytes,randomUUID,createHash,scryptSync,timingSafeEqual} from 'node
 import {userView} from './store.js';
 import {domains} from './catalog.js';
 import {grade} from './scoring.js';
+import {deploymentAccess} from './deployment.js';
 import {createQuestions,makeLearningPath,publicAttempt} from './ai.js';
 const clean=(v,max=500)=>typeof v==='string'?v.trim().slice(0,max):'';
 const digest=s=>createHash('sha256').update(s).digest('hex');
@@ -11,16 +12,17 @@ const isUUID=s=>typeof s==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a
 const selectedDomains=v=>[...new Set(Array.isArray(v)?v.filter(d=>domains.some(x=>x.id===d)):[])];
 export function validAnswers(value,count){return value&&typeof value==='object'&&!Array.isArray(value)&&Object.entries(value).every(([k,v])=>/^(0|[1-9][0-9]*)$/.test(k)&&Number(k)<count&&Number.isInteger(v)&&v>=0&&v<4)}
 export function createApp({store}){
+ const access=deploymentAccess();
  const sameSite=(process.env.SESSION_COOKIE_SAME_SITE||'lax').trim().toLowerCase();
  if(!['lax','strict','none'].includes(sameSite))throw new Error('SESSION_COOKIE_SAME_SITE must be lax, strict or none');
  const sessionCookie=req=>({httpOnly:true,sameSite,secure:sameSite==='none'||req.secure,path:'/'});
  const app=express();app.disable('x-powered-by');app.set('trust proxy','loopback');
  app.use((req,res,next)=>{
   const host=req.hostname;
-  if(!['localhost','127.0.0.1','[::1]'].includes(host)&&!host?.endsWith('.dev.remote-ammar.duckdns.org')&&!(process.env.ALLOWED_HOSTS||'').split(',').includes(host))return res.status(403).json({error:'Host not allowed'});
+  if(!['localhost','127.0.0.1','[::1]'].includes(host)&&!host?.endsWith('.dev.remote-ammar.duckdns.org')&&!access.hosts.has(host?.toLowerCase()))return res.status(403).json({error:'Host not allowed'});
   res.set({'X-Content-Type-Options':'nosniff','Referrer-Policy':'strict-origin-when-cross-origin','X-Frame-Options':'SAMEORIGIN','Cache-Control':'no-store'});
-  const origin=req.get('origin');const allowed=(process.env.ALLOWED_ORIGINS||'').split(',').filter(Boolean);
-  if(origin){try{if(new URL(origin).host!==req.get('host')&&!allowed.includes(origin))return res.status(403).json({error:'مصدر الطلب غير مسموح.'});if(allowed.includes(origin))res.set({'Access-Control-Allow-Origin':origin,'Access-Control-Allow-Credentials':'true','Vary':'Origin'})}catch{return res.status(403).json({error:'مصدر غير صالح.'})}}
+  const origin=req.get('origin');
+  if(origin){try{if(new URL(origin).host!==req.get('host')&&!access.origins.has(origin))return res.status(403).json({error:'مصدر الطلب غير مسموح.'});if(access.origins.has(origin))res.set({'Access-Control-Allow-Origin':origin,'Access-Control-Allow-Credentials':'true','Vary':'Origin'})}catch{return res.status(403).json({error:'مصدر غير صالح.'})}}
   if(req.method==='OPTIONS'){res.set({'Access-Control-Allow-Methods':'GET,POST,PUT,PATCH,OPTIONS','Access-Control-Allow-Headers':'Content-Type'});return res.sendStatus(204)}next();
  });
  app.use(express.json({limit:'40kb'}));

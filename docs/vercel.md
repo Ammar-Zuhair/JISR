@@ -23,6 +23,8 @@
 
 استخدم أسماء النطاقات الدقيقة. لا تسمح بجميع نطاقات `vercel.app`. لا تحتاج رمز إدارة Supabase أو اتصال PostgreSQL للتشغيل؛ الجداول مطبقة مسبقاً.
 
+عند تفعيل Enable access to System Environment Variables في Vercel، يضيف الخادم نطاقات هذا المشروع فقط من `VERCEL_URL` و`VERCEL_BRANCH_URL` و`VERCEL_PROJECT_PRODUCTION_URL` إلى النطاقات المسموحة. يبقى `ALLOWED_HOSTS` متاحاً للنطاقات الإضافية. تُزال المسافات الزائدة، وتُقبل قيم النطاق كرابط كامل أيضاً، ويطبّع `ALLOWED_ORIGINS` الروابط ذات الشرطة الأخيرة.
+
 بعد تعديل المتغيرات أعد النشر. افحص `/api/health` على نطاق Production الثابت. الاستجابة السليمة:
 
 ```json

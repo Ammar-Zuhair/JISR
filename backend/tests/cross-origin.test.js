@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {createApp} from '../src/app.js';
 
 test('direct cross-site API permits the configured origin and sets secure session cookies', async t=>{
- const settings={ALLOWED_ORIGINS:'https://frontend.example',SESSION_COOKIE_SAME_SITE:'none'};
+ const settings={ALLOWED_ORIGINS:'  https://frontend.example/  ',SESSION_COOKIE_SAME_SITE:'none'};
  const previous=Object.fromEntries(Object.keys(settings).map(key=>[key,process.env[key]]));
  Object.assign(process.env,settings);
  t.after(()=>{for(const[key,value]of Object.entries(previous))if(value===undefined)delete process.env[key];else process.env[key]=value});
@@ -13,10 +13,10 @@ test('direct cross-site API permits the configured origin and sets secure sessio
  await new Promise(resolve=>server.once('listening',resolve));
  t.after(()=>new Promise(resolve=>server.close(resolve)));
  const url=`http://127.0.0.1:${server.address().port}`;
- const headers={Origin:settings.ALLOWED_ORIGINS,'Content-Type':'application/json'};
+ const headers={Origin:'https://frontend.example','Content-Type':'application/json'};
  const preflight=await fetch(url+'/api/auth/register',{method:'OPTIONS',headers:{...headers,'Access-Control-Request-Method':'POST'}});
  assert.equal(preflight.status,204);
- assert.equal(preflight.headers.get('access-control-allow-origin'),settings.ALLOWED_ORIGINS);
+ assert.equal(preflight.headers.get('access-control-allow-origin'),headers.Origin);
  assert.equal(preflight.headers.get('access-control-allow-credentials'),'true');
  const response=await fetch(url+'/api/auth/register',{method:'POST',headers,body:JSON.stringify({name:'Test Company',email:'company@example.test',password:'test-password-123',role:'company',company:'Example'})});
  assert.equal(response.status,201);
