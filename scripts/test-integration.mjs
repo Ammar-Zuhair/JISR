@@ -28,7 +28,8 @@ try{
  await ready('http://127.0.0.1:3112/');
 
  gateway=createServer((req,res)=>{const upstream=request({hostname:'127.0.0.1',port:3112,path:req.url.replace(/^\/rest\/v1/,'')||'/',method:req.method,headers:req.headers},r=>{res.writeHead(r.statusCode,r.headers);r.pipe(res)});upstream.on('error',()=>{res.writeHead(502);res.end()});req.pipe(upstream)});await new Promise(r=>gateway.listen(3113,'127.0.0.1',r));
- launch(process.execPath,['backend/src/index.js'],{...baseEnv,PORT:'3109',HOST:'127.0.0.1'});await ready('http://127.0.0.1:3109/api/health');
+ const backendArgs=process.argv.includes('--vercel')?['--input-type=module','-e',"import app from './backend/index.js'; app.listen(Number(process.env.PORT), process.env.HOST);"]:['backend/src/index.js'];
+ launch(process.execPath,backendArgs,{...baseEnv,PORT:'3109',HOST:'127.0.0.1'});await ready('http://127.0.0.1:3109/api/health');
  const anonResponse=await fetch('http://127.0.0.1:3112/jisr_users?select=id&limit=0',{headers:{Authorization:'Bearer '+anonymousKey}});if(![401,403].includes(anonResponse.status))throw Error('Private tables are accessible to anonymous role');
  console.log('Migrations applied twice; RLS blocks direct browser access.');
  const run=launch(process.execPath,['--test','backend/tests/integration.mjs'],{...baseEnv,TEST_API_URL:'http://127.0.0.1:3109/api'});run.stdout.on('data',b=>process.stdout.write(b));run.stderr.on('data',b=>process.stderr.write(b));const status=await new Promise(r=>run.on('exit',r));if(status)throw Error('Backend integration tests failed');

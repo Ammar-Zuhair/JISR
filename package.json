@@ -17,5 +17,5 @@
     "db:check": "npm run db:check --workspace backend"
   },
   "devDependencies": {"playwright": "^1.56.1"},
-  "engines": {"node": ">=22.13"}
+  "engines": {"node": "22.x"}
 }
