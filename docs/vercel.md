@@ -5,8 +5,9 @@
 ## Backend
 
 - Root Directory: `backend`.
-- Framework Preset: `Express`.
-- ألغِ Overrides القديمة لأوامر البناء ومجلد المخرجات، واستخدم إعدادات المستودع. لا تستخدم أمر تشغيل Render.
+- Framework Preset: `Other`.
+- ألغِ Overrides القديمة لأوامر البناء ومجلد المخرجات، واستخدم إعدادات المستودع. لا تستخدم أمر تشغيل Render. لا تضبط Output Directory على `.` أو `backend`.
+- يحدد `backend/vercel.json` بناء `index.js` بواسطة `@vercel/node` وتحويل كل المسارات إلى الدالة. يستخدم إعداد `builds` الصريح لتجنب تقديم المصدر كملفات ثابتة؛ قد يظهر تحذير بأن إعدادات البناء في لوحة التحكم متجاوزة، وهذا متوقع.
 - نقطة الدخول `backend/index.js` تصدّر تطبيق Express دون فتح منفذ دائم. يبقى `backend/src/index.js` لتشغيل Node أو Render.
 
 أضف المتغيرات إلى بيئة Production، وأيضاً Preview إن كنت تختبر نشر المعاينة:
