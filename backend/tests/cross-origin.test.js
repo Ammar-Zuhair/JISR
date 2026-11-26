@@ -1,0 +1,34 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {createApp} from '../src/app.js';
+
+test('direct cross-site API permits the configured origin and sets secure session cookies', async t=>{
+ const settings={ALLOWED_ORIGINS:'https://frontend.example',SESSION_COOKIE_SAME_SITE:'none'};
+ const previous=Object.fromEntries(Object.keys(settings).map(key=>[key,process.env[key]]));
+ Object.assign(process.env,settings);
+ t.after(()=>{for(const[key,value]of Object.entries(previous))if(value===undefined)delete process.env[key];else process.env[key]=value});
+ let sessions=0;
+ const store={register:async data=>({id:data.p_id,name:data.p_name,role:data.p_role}),setSession:async()=>{sessions++}};
+ const server=createApp({store}).listen(0,'127.0.0.1');
+ await new Promise(resolve=>server.once('listening',resolve));
+ t.after(()=>new Promise(resolve=>server.close(resolve)));
+ const url=`http://127.0.0.1:${server.address().port}`;
+ const headers={Origin:settings.ALLOWED_ORIGINS,'Content-Type':'application/json'};
+ const preflight=await fetch(url+'/api/auth/register',{method:'OPTIONS',headers:{...headers,'Access-Control-Request-Method':'POST'}});
+ assert.equal(preflight.status,204);
+ assert.equal(preflight.headers.get('access-control-allow-origin'),settings.ALLOWED_ORIGINS);
+ assert.equal(preflight.headers.get('access-control-allow-credentials'),'true');
+ const response=await fetch(url+'/api/auth/register',{method:'POST',headers,body:JSON.stringify({name:'Test Company',email:'company@example.test',password:'test-password-123',role:'company',company:'Example'})});
+ assert.equal(response.status,201);
+ assert.equal(sessions,1);
+ const cookie=response.headers.get('set-cookie');
+ for(const attribute of ['HttpOnly','Secure','SameSite=None','Path=/'])assert.ok(cookie.includes(attribute));
+ const denied=await fetch(url+'/api/auth/register',{method:'POST',headers:{...headers,Origin:'https://untrusted.example'},body:'{}'});
+ assert.equal(denied.status,403);
+ assert.equal(sessions,1);
+ const logout=await fetch(url+'/api/auth/logout',{method:'POST',headers});
+ assert.equal(logout.status,200);
+ assert.match(logout.headers.get('set-cookie'),/SameSite=None/);
+ assert.match(logout.headers.get('set-cookie'),/Secure/);
+ assert.match(logout.headers.get('set-cookie'),/Expires=Thu, 01 Jan 1970/);
+});

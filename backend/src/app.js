@@ -11,6 +11,9 @@ const isUUID=s=>typeof s==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a
 const selectedDomains=v=>[...new Set(Array.isArray(v)?v.filter(d=>domains.some(x=>x.id===d)):[])];
 export function validAnswers(value,count){return value&&typeof value==='object'&&!Array.isArray(value)&&Object.entries(value).every(([k,v])=>/^(0|[1-9][0-9]*)$/.test(k)&&Number(k)<count&&Number.isInteger(v)&&v>=0&&v<4)}
 export function createApp({store}){
+ const sameSite=(process.env.SESSION_COOKIE_SAME_SITE||'lax').trim().toLowerCase();
+ if(!['lax','strict','none'].includes(sameSite))throw new Error('SESSION_COOKIE_SAME_SITE must be lax, strict or none');
+ const sessionCookie=req=>({httpOnly:true,sameSite,secure:sameSite==='none'||req.secure,path:'/'});
  const app=express();app.disable('x-powered-by');app.set('trust proxy','loopback');
  app.use((req,res,next)=>{
   const host=req.hostname;
@@ -28,7 +31,7 @@ export function createApp({store}){
  const role=kind=>(req,res,next)=>req.user?.role===kind?next():res.status(403).json({error:'هذه الصفحة مخصصة لحسابات '+(kind==='company'?'الشركات.':'الخريجين.')});
  const authLimit=rateLimit({windowMs:15*60*1000,limit:30,standardHeaders:true,legacyHeaders:false,message:{error:'محاولات كثيرة. أعد المحاولة بعد قليل.'}});
  const examLimit=rateLimit({windowMs:60*60*1000,limit:12,keyGenerator:req=>req.user.id,standardHeaders:true,legacyHeaders:false,message:{error:'وصلت لحد الاختبارات في الساعة. يمكنك متابعة اختباراتك المحفوظة.'}});
- async function setSession(req,res,id){const token=randomBytes(32).toString('hex');await store.setSession(digest(token),id,Date.now()+7*86400000);res.cookie('jisr_session',token,{httpOnly:true,sameSite:'lax',secure:req.secure,maxAge:7*86400000,path:'/'})}
+ async function setSession(req,res,id){const token=randomBytes(32).toString('hex');await store.setSession(digest(token),id,Date.now()+7*86400000);res.cookie('jisr_session',token,{...sessionCookie(req),maxAge:7*86400000})}
  app.get('/api/bootstrap',async(req,res)=>{const [catalog,opportunities]=await Promise.all([store.domains(),store.opportunities()]);res.json({domains:catalog,opportunities,user:userView(req.user),stats:{domains:catalog.length,opportunities:opportunities.length,companies:new Set(opportunities.map(o=>o.company)).size},aiConfigured:!!process.env.OPENAI_API_KEY})});
  app.post('/api/auth/register',authLimit,async(req,res)=>{
   const{name,email,password,role:kind,major,city,domains:chosen,company}=req.body||{};const normalized=clean(email,160).toLowerCase();
@@ -43,7 +46,7 @@ export function createApp({store}){
   if(u&&typeof req.body?.password==='string'&&req.body.password.length<=128){const[salt,hash]=u.password.split(':');valid=timingSafeEqual(Buffer.from(hash,'hex'),scryptSync(req.body.password,salt,64))}else{scryptSync('invalid','invalid',64)}
   if(!valid)return res.status(401).json({error:'البريد الإلكتروني أو كلمة المرور غير صحيحة.'});await setSession(req,res,u.id);res.json({user:userView(u)});
  });
- app.post('/api/auth/logout',async(req,res)=>{const token=sessionToken(req);if(token)await store.deleteSession(digest(token));res.clearCookie('jisr_session',{path:'/'});res.json({ok:true})});
+ app.post('/api/auth/logout',async(req,res)=>{const token=sessionToken(req);if(token)await store.deleteSession(digest(token));res.clearCookie('jisr_session',sessionCookie(req));res.json({ok:true})});
  app.get('/api/me',auth,async(req,res)=>{const m=await store.me(req.user.id);res.json({...m,user:userView(req.user),attempts:m.attempts.map(publicAttempt)})});
  app.put('/api/profile',auth,async(req,res)=>{
   const{name,major,city,bio,domains:chosen,visible,company}=req.body||{};const selected=selectedDomains(chosen);

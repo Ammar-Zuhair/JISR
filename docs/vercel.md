@@ -18,6 +18,7 @@
 | `SUPABASE_SECRET_KEY` | مفتاح خادم Supabase؛ لا يوضع في الواجهة |
 | `ALLOWED_HOSTS` | أسماء نطاقات backend وfrontend المستخدمة، مفصولة بفواصل، دون البروتوكول أو المسار |
 | `ALLOWED_ORIGINS` | روابط frontend المستخدمة مع `https://`، مفصولة بفواصل، دون شرطة أخيرة |
+| `SESSION_COOKIE_SAME_SITE` | `none` للاتصال المباشر بين نطاقين مختلفين؛ يفعّل Secure تلقائياً ويلزم HTTPS |
 | `OPENAI_API_KEY` | اختياري لتوليد الأسئلة |
 
 استخدم أسماء النطاقات الدقيقة. لا تسمح بجميع نطاقات `vercel.app`. لا تحتاج رمز إدارة Supabase أو اتصال PostgreSQL للتشغيل؛ الجداول مطبقة مسبقاً.
@@ -34,13 +35,15 @@
 - Framework Preset: `Vite`.
 - Build Command: `npm run build`.
 - Output Directory: `dist`.
-- متغير `VITE_API_BASE_URL=/api` قبل البناء، ثم إعادة النشر.
+- متغير `VITE_API_BASE_URL` يحتوي رابط backend الثابت كاملاً وينتهي بـ `/api`، دون شرطة أخيرة. اضبطه في متغيرات بيئة مشروع frontend في Vercel قبل البناء ثم أعد النشر.
 
-يحوّل `frontend/vercel.json` طلبات `/api/*` إلى `https://backend-beta-ten-55.vercel.app/api/*`، وهو عنوان backend الثابت الذي قُدّم أثناء إعداد النشر. تأكد أنه نطاق Production لمشروعك من Settings → Domains. إذا كان العنوان مختلفاً، غيّر وجهة التحويل في الملف ثم ادفع التعديل وأعد نشر frontend. تجنب ربط التحويل بعنوان نشر يتغير مع كل commit.
+الواجهة تستخدم `VITE_API_BASE_URL` مباشرة في طلبات المتصفح، ولا يحتوي `frontend/vercel.json` على رابط backend أو تحويل طلبات API. مثال قيمة المتغير: `https://YOUR-BACKEND.vercel.app/api`. احصل على نطاق Production الثابت من Settings → Domains.
 
-تحافظ هذه الطريقة على طلبات API وملف جلسة الدخول تحت نطاق الواجهة. لا تضبط `VITE_API_BASE_URL` على رابط backend الخارجي مع إعداد الجلسات الحالي. يجب أن تسمح حماية Vercel للطلبات العامة بالوصول إلى نطاق backend الثابت المستخدم للتحويل.
+اسمح لرابط frontend الدقيق في `ALLOWED_ORIGINS` على backend، وأضف اسم نطاق backend إلى `ALLOWED_HOSTS`. تستخدم الطلبات `credentials: include` وجلسة HttpOnly مع `SameSite=None; Secure` عند ضبط `SESSION_COOKIE_SAME_SITE=none`. قد تمنع المتصفحات التي تحظر ملفات الارتباط من جهات خارجية الجلسة بين نطاقين مختلفين؛ استخدم نطاقين فرعيين تحت نطاقك نفسه لدعم هذه الحالة. يجب أن تسمح حماية Vercel بوصول المتصفح إلى backend.
 
-اختبر `/api/health` من نطاق backend ثم من نطاق frontend، وبعدها اختبر التسجيل وتسجيل الدخول وإعادة تحميل الصفحة.
+متغيرات `VITE_` تُدمج في ملفات JavaScript أثناء البناء، ولذلك يلزم إعادة بناء الواجهة عند تغيير الرابط. رابط backend عنوان عام ويمكن رؤيته في المتصفح حتى عند ضبطه عبر متغير البيئة. تبقى مفاتيح Supabase السرية في backend فقط. للتطوير المحلي يمكن ترك المتغير فارغاً لاستخدام وكيل `/api` المحلي.
+
+اختبر `/api/health` من نطاق backend، ثم افتح frontend وتأكد من تبويب Network أن طلبات API تذهب مباشرة إلى العنوان المحدد في متغير البيئة. اختبر التسجيل وتسجيل الدخول وإعادة تحميل الصفحة والخروج.
 
 ## تشخيص الأخطاء
 
